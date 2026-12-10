@@ -1294,13 +1294,32 @@
 
             // Strategy B: Call DL Vision endpoint then ML Nutrition endpoint directly
             if (!combinedData) {
+                const fetchWithWakeRetry = async (url, makeInit, timeoutMs = 150000) => {
+                    for (let attempt = 0; attempt < 2; attempt++) {
+                        const ctrl = new AbortController();
+                        const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+                        try {
+                            const r = await fetch(url, { ...makeInit(), signal: ctrl.signal });
+                            clearTimeout(tid);
+                            if ((r.status === 502 || r.status === 503) && attempt === 0) {
+                                await new Promise(res => setTimeout(res, 3000));
+                                continue;
+                            }
+                            return r;
+                        } catch (e) {
+                            clearTimeout(tid);
+                            if (attempt === 0) {
+                                await new Promise(res => setTimeout(res, 3000));
+                                continue;
+                            }
+                            throw e;
+                        }
+                    }
+                };
+
                 try {
                     const visionUrl = getApiEndpoint("/vision");
-                    const vController = new AbortController();
-                    const vTimeout = setTimeout(() => vController.abort(), 120000);
-
-                    const vResp = await fetch(visionUrl, { method: "POST", body: buildFormData(), signal: vController.signal });
-                    clearTimeout(vTimeout);
+                    const vResp = await fetchWithWakeRetry(visionUrl, () => ({ method: "POST", body: buildFormData() }), 150000);
 
                     if (vResp.ok) {
                         const visionData = await vResp.json();
@@ -1315,11 +1334,11 @@
 
                             try {
                                 const nutritionUrl = getApiEndpoint("/predict/vision");
-                                const mlResp = await fetch(nutritionUrl, {
+                                const mlResp = await fetchWithWakeRetry(nutritionUrl, () => ({
                                     method: "POST",
                                     headers: { "Content-Type": "application/json" },
                                     body: JSON.stringify(mlPayload),
-                                });
+                                }), 90000);
 
                                 if (mlResp.ok) {
                                     const mlData = await mlResp.json();
