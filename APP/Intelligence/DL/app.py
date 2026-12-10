@@ -762,8 +762,13 @@ async def vision(
     filtered_areas = [
         item for item in top_areas
         if item["class"].lower() not in {"background", "other ingredients"}
-        and item["area_percent"] >= 2.0
+        and item["area_percent"] >= 0.5
     ]
+    if not filtered_areas:
+        filtered_areas = [
+            item for item in top_areas
+            if item["class"].lower() not in {"background", "other ingredients"}
+        ]
 
     is_non_food = False
     non_food_reason = "No food or meal components detected in image"

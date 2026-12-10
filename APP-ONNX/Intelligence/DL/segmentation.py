@@ -33,8 +33,10 @@ def load_segmenter(model_path: Path, labels_path: Path) -> Tuple[Any, Dict[int, 
     if onnx_candidate.is_file():
         import onnxruntime as ort
         sess_opts = ort.SessionOptions()
-        sess_opts.intra_op_num_threads = int(os.getenv("ORT_INTRA_THREADS", "2"))
+        sess_opts.intra_op_num_threads = int(os.getenv("ORT_INTRA_THREADS", "1"))
         sess_opts.inter_op_num_threads = 1
+        sess_opts.enable_cpu_mem_arena = False
+        sess_opts.enable_mem_pattern = False
         session = ort.InferenceSession(str(onnx_candidate), sess_options=sess_opts, providers=["CPUExecutionProvider"])
         return session, class_names, "onnx-cpu"
 
@@ -58,9 +60,10 @@ def _run_segmenter_probs(segmenter: Any, device: Any, tensor_np: np.ndarray) -> 
     if device == "onnx-cpu" or hasattr(segmenter, "get_inputs"):
         input_name = segmenter.get_inputs()[0].name
         logits = segmenter.run(None, {input_name: tensor_np})[0]
-        logits_shifted = logits - np.max(logits, axis=1, keepdims=True)
-        exp_logits = np.exp(logits_shifted)
-        return (exp_logits / np.sum(exp_logits, axis=1, keepdims=True))[0].astype(np.float32)
+        logits -= np.max(logits, axis=1, keepdims=True)
+        np.exp(logits, out=logits)
+        logits /= np.sum(logits, axis=1, keepdims=True)
+        return logits[0].astype(np.float32, copy=False)
 
     import torch
     tensor = torch.from_numpy(tensor_np).to(device)
@@ -126,8 +129,8 @@ def segmentation_summary_letterbox(
         candidate_indices = np.concatenate([np.array([0], dtype=np.int64), candidate_indices])
 
     max_dim = max(orig_h, orig_w)
-    if max_dim > 1280:
-        scale_sub = 1280.0 / max_dim
+    if max_dim > 640:
+        scale_sub = 640.0 / max_dim
         interp_h = max(1, int(round(orig_h * scale_sub)))
         interp_w = max(1, int(round(orig_w * scale_sub)))
     else:
