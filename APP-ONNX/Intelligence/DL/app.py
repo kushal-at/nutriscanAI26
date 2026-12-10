@@ -583,8 +583,8 @@ async def vision(
     food_hint: str | None = Form(None, description="Optional user culinary note or dish name hint"),
 ) -> dict[str, Any]:
     """Estimate ingredient weights from paired views, known plate diameter, and spatial prior consensus."""
-    if not 15 <= plate_diameter_cm <= 40:
-        raise HTTPException(status_code=422, detail="plate_diameter_cm must be between 15 and 40 cm")
+    if not 10 <= plate_diameter_cm <= 45:
+        raise HTTPException(status_code=422, detail="plate_diameter_cm must be between 10 and 45 cm")
     top, top_bytes = await _read_food_image(top_image, "top_image")
     side, side_bytes = None, None
     has_distinct_side = False
@@ -772,7 +772,7 @@ async def vision(
         is_non_food = True
         non_food_reason = parsed.get("side_view_observation") or "Visual model classified image as non-food"
     elif not parsed:
-        if len(filtered_areas) == 0 or food_pixel_fraction < 0.015:
+        if len(top_areas) == 0 or food_pixel_fraction < 0.005:
             is_non_food = True
             non_food_reason = f"No food segments detected (food coverage: {food_pixel_fraction * 100:.1f}%)"
 
