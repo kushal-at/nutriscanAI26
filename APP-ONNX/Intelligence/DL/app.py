@@ -156,8 +156,9 @@ DEVICE = "cpu"
 try:
     skip_heavy = os.getenv("SKIP_HEAVY_SEGMENTER", "false").lower() == "true"
     if not skip_heavy and SEGMENTER_PATH.is_file() and LABELS_PATH.is_file():
-        import torch
-        torch.set_num_threads(1)
+        if SEGMENTER_PATH.suffix.lower() != ".onnx":
+            import torch
+            torch.set_num_threads(1)
         segmenter, CLASS_NAMES, DEVICE = load_segmenter(SEGMENTER_PATH, LABELS_PATH)
         logger.info("FoodSeg103 DeepLabV3+ loaded successfully on %s", DEVICE)
     else:

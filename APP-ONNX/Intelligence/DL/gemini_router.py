@@ -680,7 +680,7 @@ class GeminiKeyRouter:
     async def execute_generate_content(
         self,
         payload: Dict[str, Any],
-        timeout: float = 15.0,
+        timeout: float = 25.0,
         client: Optional[httpx.AsyncClient] = None,
     ) -> Tuple[Dict[str, Any], str]:
         """
